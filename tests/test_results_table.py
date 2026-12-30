@@ -29,7 +29,7 @@ def _scoring() -> dict:
 
 def test_one_row_per_scan_map_and_region_in_reading_order() -> None:
     rows = main._results_table_rows("Submission 1", _scoring())
-    assert [row[1:7] for row in rows] == [
+    assert [row[2:8] for row in rows] == [
         ["1", "1", "1", "Vp", "", "Whole image"],
         ["2", "1", "1", "Ktrans", "min^-1", "Gray matter"],
         ["2", "1", "1", "Ktrans", "min^-1", "Whole image"],
@@ -57,3 +57,28 @@ def test_missing_numbers_are_blank_not_nan() -> None:
     assert main._results_table_number(None) == ""
     assert main._results_table_number(True) == ""
     assert main._results_table_number(7) == "7"
+
+
+def test_clinical_and_synthetic_scans_never_share_reference_metrics() -> None:
+    scoring = _scoring()
+    template = scoring["maps"][0]
+    roi = scoring["roi_descriptive_statistics"][0]
+    scoring["maps"] = []
+    scoring["roi_descriptive_statistics"] = []
+    for dataset, reference_mean in (("clinical", 0.1), ("synthetic", 0.2)):
+        mask = {**template["masks"][0]["metrics"], "mean_reference": reference_mean}
+        scoring["maps"].append({
+            **template, "dataset": dataset,
+            "whole_map": {**template["whole_map"], "mean_reference": reference_mean},
+            "masks": [{"mask_label": "gray matter", "metrics": mask}],
+        })
+        scoring["roi_descriptive_statistics"].append({**roi, "dataset": dataset})
+    rows = [dict(zip(main.RESULTS_TABLE_COLUMNS, row))
+            for row in main._results_table_rows("Submission 1", scoring)]
+    assert len(rows) == 4
+    assert {(row["Dataset"], row["Region"], row["Reference mean"]) for row in rows} == {
+        ("clinical", "Gray matter", "0.1"),
+        ("clinical", "Whole image", "0.1"),
+        ("synthetic", "Gray matter", "0.2"),
+        ("synthetic", "Whole image", "0.2"),
+    }

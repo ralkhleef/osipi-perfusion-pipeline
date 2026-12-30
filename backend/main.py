@@ -2096,7 +2096,7 @@ def export_roi_descriptive(
 
 
 RESULTS_TABLE_COLUMNS = (
-    "Submission", "Participant", "Site", "Repeat", "Map", "Units", "Region",
+    "Submission", "Dataset", "Participant", "Site", "Repeat", "Map", "Units", "Region",
     "Voxels", "Mean", "Median", "SD", "Reference mean", "Bias", "MAE", "RMSE",
     "Correlation",
 )
@@ -2115,8 +2115,8 @@ def _results_table_number(value: Any) -> str:
 
 def _results_table_rows(submission_label: str, scoring: dict) -> list[list[str]]:
     """One row per scan, map and region: ROI statistics beside the comparison."""
-    def key(participant: Any, site: Any, repeat: Any, map_type: Any, region: Any) -> tuple:
-        return tuple(str(v or "").strip().lower() for v in (participant, site, repeat, map_type, region))
+    def key(dataset: Any, participant: Any, site: Any, repeat: Any, map_type: Any, region: Any) -> tuple:
+        return tuple(str(v or "").strip().lower() for v in (dataset, participant, site, repeat, map_type, region))
 
     comparisons: dict[tuple, dict] = {}
     names: dict[str, str] = {}
@@ -2125,7 +2125,7 @@ def _results_table_rows(submission_label: str, scoring: dict) -> list[list[str]]
             continue
         map_type = item.get("detected_map_type")
         names[str(map_type or "").lower()] = str(map_type or "")
-        identity = (item.get("participant"), item.get("site"), item.get("repeat"), map_type)
+        identity = (item.get("dataset"), item.get("participant"), item.get("site"), item.get("repeat"), map_type)
         whole = item.get("whole_map")
         if isinstance(whole, dict) and whole.get("status") == "compared":
             comparisons[key(*identity, "whole image")] = {**whole, "units": item.get("units")}
@@ -2137,7 +2137,7 @@ def _results_table_rows(submission_label: str, scoring: dict) -> list[list[str]]
     def sort_key(row: list[str]) -> tuple:
         def num(text: str) -> tuple:
             return (0, float(text)) if text.replace(".", "", 1).isdigit() else (1, text)
-        return (num(row[1]), num(row[2]), num(row[3]), row[4].lower(), row[6] == "Whole image", row[6].lower())
+        return (row[1].lower(), num(row[2]), num(row[3]), num(row[4]), row[5].lower(), row[7] == "Whole image", row[7].lower())
 
     rows: list[list[str]] = []
     seen: set[tuple] = set()
@@ -2145,13 +2145,13 @@ def _results_table_rows(submission_label: str, scoring: dict) -> list[list[str]]
         if not isinstance(record, dict):
             continue
         region = record.get("roi_label") or record.get("roi_id") or ""
-        k = key(record.get("participant"), record.get("site"), record.get("repeat"),
+        k = key(record.get("dataset"), record.get("participant"), record.get("site"), record.get("repeat"),
                 record.get("map_type"), region)
         seen.add(k)
         match = comparisons.get(k, {})
         map_type = str(record.get("map_type") or "")
         rows.append([
-            submission_label,
+            submission_label, str(record.get("dataset") or ""),
             str(record.get("participant") or ""), str(record.get("site") or ""),
             str(record.get("repeat") or ""),
             names.get(map_type.lower()) or map_type[:1].upper() + map_type[1:],
@@ -2169,9 +2169,9 @@ def _results_table_rows(submission_label: str, scoring: dict) -> list[list[str]]
     for k, metrics in comparisons.items():
         if k in seen:
             continue
-        participant, site, repeat, map_type, region = k
+        dataset, participant, site, repeat, map_type, region = k
         rows.append([
-            submission_label, participant, site, repeat, names.get(map_type, map_type),
+            submission_label, dataset, participant, site, repeat, names.get(map_type, map_type),
             str(metrics.get("units") or ""), region[:1].upper() + region[1:],
             _results_table_number(metrics.get("voxel_count")),
             _results_table_number(metrics.get("mean_submitted")), "", "",
@@ -2182,8 +2182,8 @@ def _results_table_rows(submission_label: str, scoring: dict) -> list[list[str]]
             _results_table_number(metrics.get("correlation")),
         ])
     for row in rows:
-        if row[5].strip().lower() in {"units not provided", "not provided", "unknown"}:
-            row[5] = ""
+        if row[6].strip().lower() in {"units not provided", "not provided", "unknown"}:
+            row[6] = ""
     return sorted(rows, key=sort_key)
 
 

@@ -63,7 +63,7 @@ http://localhost:8000. In the app:
    again and choose `shared_masks`. Files keep their participant, site and
    scan folders. Close the window and the analysis starts by itself; it can
    take a few minutes.
-4. Export: *Results table* gives one row per scan and region, with the ROI
+4. Export: *Results table* gives one row per dataset, scan and region, with the ROI
    statistics beside the comparison with the reference. The blinded and
    unblinded CSVs, JSON, HTML and PDF reports are there too.
 
